@@ -12,13 +12,13 @@ GEN_DIR="$BUILD_DIR/gen"
 OBJ_DIR="$BUILD_DIR/obj"
 DEX_DIR="$BUILD_DIR/dex"
 RES_COMPILED="$BUILD_DIR/res.zip"
-KEYSTORE="$PROJECT_DIR/swipesort-debug.jks"
-APK_OUT="$PROJECT_DIR/SwipeSort.apk"
+KEYSTORE="$PROJECT_DIR/doomcleaner-debug.jks"
+APK_OUT="$PROJECT_DIR/DoomCleaner.apk"
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$GEN_DIR" "$OBJ_DIR" "$DEX_DIR" "$PROJECT_DIR/res/drawable"
 
-# Generate crisp 192x192 SwipeSort launcher icon (dark rounded square + stacked swipe cards + green/red accents)
+# Generate crisp 192x192 DoomCleaner launcher icon (dark rounded square + stacked swipe cards + green/red accents)
 python3 - "$PROJECT_DIR/res/drawable/ic_launcher.png" <<'PY'
 import sys, struct, zlib, math
 
@@ -128,8 +128,8 @@ echo "[2/5] Compiling Java sources..."
     -bootclasspath "$ANDROID_JAR" \
     -classpath "$ANDROID_JAR" \
     -d "$OBJ_DIR" \
-    "$GEN_DIR"/com/swipesort/app/R.java \
-    "$PROJECT_DIR"/src/com/swipesort/app/*.java
+    "$GEN_DIR"/com/doomcleaner/app/R.java \
+    "$PROJECT_DIR"/src/com/doomcleaner/app/*.java
 
 echo "[3/5] Converting bytecode to DEX..."
 find "$OBJ_DIR" -name "*.class" > "$BUILD_DIR/classes.list"
@@ -148,18 +148,18 @@ echo "[5/5] Signing APK..."
 if [ ! -f "$KEYSTORE" ]; then
     "$JDK_BIN/keytool" -genkeypair -noprompt \
         -keystore "$KEYSTORE" \
-        -storepass swipesort123 \
-        -keypass swipesort123 \
-        -alias swipesort \
+        -storepass doomcleaner123 \
+        -keypass doomcleaner123 \
+        -alias doomcleaner \
         -keyalg RSA -keysize 2048 -validity 10000 \
-        -dname "CN=SwipeSort,O=SwipeSort,C=ID"
+        -dname "CN=DoomCleaner,O=DoomCleaner,C=ID"
 fi
 
 "$BUILD_TOOLS/apksigner" sign \
     --ks "$KEYSTORE" \
-    --ks-key-alias swipesort \
-    --ks-pass pass:swipesort123 \
-    --key-pass pass:swipesort123 \
+    --ks-key-alias doomcleaner \
+    --ks-pass pass:doomcleaner123 \
+    --key-pass pass:doomcleaner123 \
     --v1-signing-enabled true \
     --v2-signing-enabled true \
     --v3-signing-enabled true \

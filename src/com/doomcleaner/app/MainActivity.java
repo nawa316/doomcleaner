@@ -1,4 +1,4 @@
-package com.swipesort.app;
+package com.doomcleaner.app;
 
 import android.Manifest;
 import android.animation.Animator;
@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
         brandBox.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView appTitle = new TextView(this);
-        appTitle.setText("SwipeSort");
+        appTitle.setText("DoomCleaner");
         appTitle.setTextColor(UiUtils.COLOR_TEXT_PRIMARY);
         appTitle.setTextSize(20f);
         appTitle.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1071,7 +1071,7 @@ public class MainActivity extends Activity {
         emptyStateView.setVisibility(View.VISIBLE);
 
         emptyTitle.setText("Izin Akses Foto & Video");
-        emptySubtitle.setText("SwipeSort membutuhkan akses galeri agar bisa menampilkan preview foto dan video untuk disortir.");
+        emptySubtitle.setText("DoomCleaner membutuhkan akses galeri agar bisa menampilkan preview foto dan video untuk disortir.");
         emptyActionBtn.setText("Berikan Izin");
         emptyActionBtn.setBackground(UiUtils.roundedRect(UiUtils.COLOR_ACCENT, UiUtils.dp(this, 999)));
         emptyActionBtn.setOnClickListener(new View.OnClickListener() {

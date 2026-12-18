@@ -1,4 +1,4 @@
-package com.swipesort.app;
+package com.doomcleaner.app;
 
 import android.content.ContentResolver;
 import android.content.Context;

@@ -1,4 +1,4 @@
-package com.swipesort.app;
+package com.doomcleaner.app;
 
 import android.content.Context;
 import android.graphics.Color;
