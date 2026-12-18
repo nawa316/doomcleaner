@@ -17,6 +17,7 @@ public class MediaItem {
     public final long durationMs;
     public final int width;
     public final int height;
+    public final String filePath;
 
     public MediaItem(
             long id,
@@ -28,7 +29,8 @@ public class MediaItem {
             long dateAddedSec,
             long durationMs,
             int width,
-            int height
+            int height,
+            String filePath
     ) {
         this.id = id;
         this.uri = uri;
@@ -40,6 +42,7 @@ public class MediaItem {
         this.durationMs = Math.max(0L, durationMs);
         this.width = width;
         this.height = height;
+        this.filePath = filePath;
     }
 
     public String uniqueKey() {

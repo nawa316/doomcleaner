@@ -123,6 +123,7 @@ public class MediaRepository {
         cols.add(MediaStore.MediaColumns.WIDTH);
         cols.add(MediaStore.MediaColumns.HEIGHT);
         cols.add(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME);
+        cols.add(MediaStore.MediaColumns.DATA);
         if (isVideo) {
             cols.add(MediaStore.Video.VideoColumns.DURATION);
         }
@@ -155,6 +156,7 @@ public class MediaRepository {
             int widthIdx = cursor.getColumnIndex(MediaStore.MediaColumns.WIDTH);
             int heightIdx = cursor.getColumnIndex(MediaStore.MediaColumns.HEIGHT);
             int bucketIdx = cursor.getColumnIndex(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME);
+            int dataIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DATA);
             int durIdx = isVideo ? cursor.getColumnIndex(MediaStore.Video.VideoColumns.DURATION) : -1;
 
             while (cursor.moveToNext()) {
@@ -172,10 +174,11 @@ public class MediaRepository {
                 int width = widthIdx >= 0 ? cursor.getInt(widthIdx) : 0;
                 int height = heightIdx >= 0 ? cursor.getInt(heightIdx) : 0;
                 String bucket = bucketIdx >= 0 ? cursor.getString(bucketIdx) : null;
+                String filePath = dataIdx >= 0 ? cursor.getString(dataIdx) : null;
                 long duration = (isVideo && durIdx >= 0) ? cursor.getLong(durIdx) : 0L;
 
                 Uri itemUri = ContentUris.withAppendedId(collection, id);
-                out.add(new MediaItem(id, itemUri, isVideo, name, bucket, size, effectiveDate, duration, width, height));
+                out.add(new MediaItem(id, itemUri, isVideo, name, bucket, size, effectiveDate, duration, width, height, filePath));
             }
         } catch (Exception ignored) {
             // Permission or provider edge case handled safely

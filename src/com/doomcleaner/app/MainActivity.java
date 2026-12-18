@@ -12,9 +12,11 @@ import android.content.Intent;
 import android.content.IntentSender;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
@@ -35,6 +37,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -81,6 +84,7 @@ public class MainActivity extends Activity {
 
     // Pending delete tracking
     private List<MediaItem> pendingDeleteBatch = new ArrayList<>();
+    private final List<MediaItem> legacyDeletedItems = new ArrayList<>();
     private boolean pendingTrashMode = false;
     private int pendingRecoverableIndex = -1;
 
@@ -1298,6 +1302,14 @@ public class MainActivity extends Activity {
         }
 
         // Android 10 (API 29) & older (API 21-28)
+        // Ensure WRITE_EXTERNAL_STORAGE is granted before batch deleting
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestMediaPermissions();
+            Toast.makeText(this, "Izinkan akses penyimpanan terlebih dahulu untuk hapus massal", Toast.LENGTH_LONG).show();
+            return;
+        }
+        legacyDeletedItems.clear();
         deleteLegacyFromIndex(0);
     }
 
@@ -1305,12 +1317,19 @@ public class MainActivity extends Activity {
         ioExecutor.execute(new Runnable() {
             @Override
             public void run() {
+                boolean hasLegacyFs = Build.VERSION.SDK_INT < 29 || Environment.isExternalStorageLegacy();
                 for (int i = startIdx; i < pendingDeleteBatch.size(); i++) {
                     MediaItem item = pendingDeleteBatch.get(i);
+                    boolean deleted = false;
                     try {
-                        getContentResolver().delete(item.uri, null, null);
+                        int rows = getContentResolver().delete(item.uri, null, null);
+                        if (rows > 0) {
+                            deleted = true;
+                        }
                     } catch (SecurityException secEx) {
-                        if (Build.VERSION.SDK_INT >= 29 && secEx instanceof RecoverableSecurityException) {
+                        if (hasLegacyFs && tryDirectFileDelete(item)) {
+                            deleted = true;
+                        } else if (Build.VERSION.SDK_INT >= 29 && secEx instanceof RecoverableSecurityException) {
                             final RecoverableSecurityException rse = (RecoverableSecurityException) secEx;
                             final int failedIdx = i;
                             mainHandler.post(new Runnable() {
@@ -1329,22 +1348,64 @@ public class MainActivity extends Activity {
                         }
                     } catch (Exception ignored) {
                     }
+
+                    if (!deleted && hasLegacyFs && tryDirectFileDelete(item)) {
+                        deleted = true;
+                    }
+                    if (deleted) {
+                        legacyDeletedItems.add(item);
+                    }
                 }
                 mainHandler.post(new Runnable() {
                     @Override
                     public void run() {
-                        finalizeDeletedBatch();
+                        finalizeDeletedBatch(new ArrayList<>(legacyDeletedItems));
                     }
                 });
             }
         });
     }
 
-    private void finalizeDeletedBatch() {
+    private boolean tryDirectFileDelete(MediaItem item) {
+        if (item.filePath == null || item.filePath.isEmpty()) {
+            return false;
+        }
+        try {
+            File file = new File(item.filePath);
+            boolean gone = !file.exists() || file.delete();
+            if (gone) {
+                try {
+                    getContentResolver().delete(item.uri, null, null);
+                } catch (Exception ignored) {
+                }
+                try {
+                    MediaScannerConnection.scanFile(
+                            getApplicationContext(),
+                            new String[]{item.filePath},
+                            null,
+                            null
+                    );
+                } catch (Exception ignored) {
+                }
+                return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    private void finalizeDeletedBatch(List<MediaItem> deletedItems) {
+        if (deletedItems == null || deletedItems.isEmpty()) {
+            pendingDeleteBatch = new ArrayList<>();
+            legacyDeletedItems.clear();
+            Toast.makeText(this, "Tidak ada file yang dihapus", Toast.LENGTH_SHORT).show();
+            renderDeck();
+            return;
+        }
         long freedBytes = 0L;
-        int count = pendingDeleteBatch.size();
+        int count = deletedItems.size();
         Set<String> removedKeys = new HashSet<>();
-        for (MediaItem m : pendingDeleteBatch) {
+        for (MediaItem m : deletedItems) {
             freedBytes += m.sizeBytes;
             removedKeys.add(m.uniqueKey());
         }
@@ -1372,6 +1433,7 @@ public class MainActivity extends Activity {
         undoStack.addAll(filteredUndo);
 
         pendingDeleteBatch = new ArrayList<>();
+        legacyDeletedItems.clear();
         String verb = pendingTrashMode ? "dipindah ke sampah" : "dihapus permanen";
         Toast.makeText(
                 this,
@@ -1386,8 +1448,9 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_DELETE_CONFIRM) {
             if (resultCode == RESULT_OK) {
-                finalizeDeletedBatch();
+                finalizeDeletedBatch(new ArrayList<>(pendingDeleteBatch));
             } else {
+                pendingDeleteBatch = new ArrayList<>();
                 Toast.makeText(this, "Penghapusan dibatalkan", Toast.LENGTH_SHORT).show();
                 frontCard.resumeVideo();
             }
@@ -1417,7 +1480,11 @@ public class MainActivity extends Activity {
             }
             return false;
         }
-        return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        if (Build.VERSION.SDK_INT >= 30) {
+            return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        }
+        return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void requestMediaPermissions() {
@@ -1429,7 +1496,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             perms.add(Manifest.permission.READ_MEDIA_IMAGES);
             perms.add(Manifest.permission.READ_MEDIA_VIDEO);
-        } else if (Build.VERSION.SDK_INT >= 29) {
+        } else if (Build.VERSION.SDK_INT >= 30) {
             perms.add(Manifest.permission.READ_EXTERNAL_STORAGE);
         } else {
             perms.add(Manifest.permission.READ_EXTERNAL_STORAGE);
