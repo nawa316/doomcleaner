@@ -1,5 +1,7 @@
 build/
 *.apk
+*.apk.sha256
 *.idsig
 *.jks
 *.keystore
+signing-credentials.txt

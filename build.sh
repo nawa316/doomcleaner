@@ -2,18 +2,65 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SDK_DIR="/home/nawa316/Android/Sdk"
-JDK_BIN="/home/nawa316/Android/jdk21/bin"
-BUILD_TOOLS="$SDK_DIR/build-tools/35.0.0"
-ANDROID_JAR="$SDK_DIR/platforms/android-34/android.jar"
+SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/home/nawa316/Android/Sdk}}"
+PLATFORM_VERSION="${PLATFORM_VERSION:-34}"
+ANDROID_JAR="$SDK_DIR/platforms/android-${PLATFORM_VERSION}/android.jar"
+
+# Resolve build-tools (prefer BUILD_TOOLS_VERSION or 35.0.0, fallback to latest installed)
+if [ -n "${BUILD_TOOLS_VERSION:-}" ] && [ -d "$SDK_DIR/build-tools/$BUILD_TOOLS_VERSION" ]; then
+    BUILD_TOOLS="$SDK_DIR/build-tools/$BUILD_TOOLS_VERSION"
+elif [ -d "$SDK_DIR/build-tools/35.0.0" ]; then
+    BUILD_TOOLS="$SDK_DIR/build-tools/35.0.0"
+else
+    LATEST_BT="$(ls -1 "$SDK_DIR/build-tools" 2>/dev/null | sort -V | tail -n 1 || true)"
+    if [ -z "$LATEST_BT" ]; then
+        echo "Error: No Android build-tools found in $SDK_DIR/build-tools" >&2
+        exit 1
+    fi
+    BUILD_TOOLS="$SDK_DIR/build-tools/$LATEST_BT"
+fi
+
+# Resolve JDK tools (javac, keytool)
+if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/javac" ]; then
+    JAVAC="$JAVA_HOME/bin/javac"
+    KEYTOOL="$JAVA_HOME/bin/keytool"
+elif [ -x "/home/nawa316/Android/jdk21/bin/javac" ]; then
+    JAVAC="/home/nawa316/Android/jdk21/bin/javac"
+    KEYTOOL="/home/nawa316/Android/jdk21/bin/keytool"
+else
+    JAVAC="$(command -v javac)"
+    KEYTOOL="$(command -v keytool)"
+fi
+
+if [ ! -f "$ANDROID_JAR" ]; then
+    echo "Error: Android platform jar not found at $ANDROID_JAR" >&2
+    exit 1
+fi
 
 BUILD_DIR="$PROJECT_DIR/build"
 GEN_DIR="$BUILD_DIR/gen"
 OBJ_DIR="$BUILD_DIR/obj"
 DEX_DIR="$BUILD_DIR/dex"
 RES_COMPILED="$BUILD_DIR/res.zip"
-KEYSTORE="$PROJECT_DIR/doomcleaner-debug.jks"
-APK_OUT="$PROJECT_DIR/DoomCleaner.apk"
+
+# Prefer release keystore if configured or present locally, else fallback to local debug keystore
+if [ -n "${KEYSTORE_PATH:-}" ]; then
+    KEYSTORE="$KEYSTORE_PATH"
+elif [ -f "$PROJECT_DIR/doomcleaner-release.jks" ]; then
+    KEYSTORE="$PROJECT_DIR/doomcleaner-release.jks"
+else
+    KEYSTORE="$PROJECT_DIR/doomcleaner-debug.jks"
+fi
+
+KEY_ALIAS="${KEY_ALIAS:-doomcleaner}"
+KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-doomcleaner123}"
+KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+APK_OUT="${APK_OUT:-$PROJECT_DIR/DoomCleaner.apk}"
+
+if [ "${REQUIRE_RELEASE_KEYSTORE:-0}" = "1" ] && [ ! -f "$KEYSTORE" ]; then
+    echo "Error: REQUIRE_RELEASE_KEYSTORE=1 but keystore not found at $KEYSTORE" >&2
+    exit 1
+fi
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$GEN_DIR" "$OBJ_DIR" "$DEX_DIR" "$PROJECT_DIR/res/drawable"
@@ -54,47 +101,38 @@ def rot_pt(x, y, cx, cy, deg):
 
 for y in range(H):
     for x in range(W):
-        # App icon squircle backdrop
         if in_round_rect(x, y, 8, 8, 184, 184, 42):
-            # Subtle vertical dark gradient
             t = y / float(H)
             r = int(15 + t * 12)
             g = int(20 + t * 14)
             b = int(32 + t * 18)
             blend_px(x, y, r, g, b, 255)
 
-            # Left coral-red corner glow
             d_left = math.hypot(x - 36, y - 42)
             if d_left < 56:
                 a = int((1.0 - d_left / 56.0) * 95)
                 blend_px(x, y, 239, 68, 68, a)
 
-            # Right emerald corner glow
             d_right = math.hypot(x - 156, y - 42)
             if d_right < 56:
                 a = int((1.0 - d_right / 56.0) * 95)
                 blend_px(x, y, 16, 185, 129, a)
 
-            # Back left-tilted card (coral delete tint)
             lx, ly = rot_pt(x, y, 96, 102, 12)
             if in_round_rect(lx, ly, 46, 54, 124, 148, 14):
                 blend_px(x, y, 239, 68, 68, 210)
                 if in_round_rect(lx, ly, 50, 58, 120, 144, 11):
                     blend_px(x, y, 42, 18, 26, 255)
 
-            # Front right-tilted card (emerald keep accent)
             rx, ry = rot_pt(x, y, 96, 100, -8)
             if in_round_rect(rx, ry, 62, 46, 144, 146, 15):
                 blend_px(x, y, 16, 185, 129, 255)
                 if in_round_rect(rx, ry, 66, 50, 140, 142, 12):
                     blend_px(x, y, 22, 32, 48, 255)
-                    # Photo mountain & sun motif inside card
                     if math.hypot(rx - 122, ry - 70) <= 9:
                         blend_px(x, y, 56, 189, 248, 255)
-                    # Mountain 1
                     if ry > 106 and (ry - 106) >= abs(rx - 92) * 0.9:
                         blend_px(x, y, 16, 185, 129, 220)
-                    # Mountain 2
                     if ry > 114 and (ry - 114) >= abs(rx - 118) * 1.1:
                         blend_px(x, y, 56, 189, 248, 200)
 
@@ -112,26 +150,35 @@ with open(sys.argv[1], "wb") as f:
     f.write(png)
 PY
 
-echo "[1/5] Compiling resources with aapt2..."
+echo "[1/5] Compiling resources with aapt2 ($BUILD_TOOLS)..."
 "$BUILD_TOOLS/aapt2" compile --dir "$PROJECT_DIR/res" -o "$RES_COMPILED"
-"$BUILD_TOOLS/aapt2" link \
-    -o "$BUILD_DIR/unaligned.apk" \
-    -I "$ANDROID_JAR" \
-    --manifest "$PROJECT_DIR/AndroidManifest.xml" \
-    --min-sdk-version 21 \
-    --target-sdk-version 34 \
-    --java "$GEN_DIR" \
-    "$RES_COMPILED"
 
-echo "[2/5] Compiling Java sources..."
-"$JDK_BIN/javac" -source 8 -target 8 -Xlint:-options \
+AAPT_LINK_ARGS=(
+    -o "$BUILD_DIR/unaligned.apk"
+    -I "$ANDROID_JAR"
+    --manifest "$PROJECT_DIR/AndroidManifest.xml"
+    --min-sdk-version 21
+    --target-sdk-version 34
+    --java "$GEN_DIR"
+)
+if [ -n "${VERSION_CODE:-}" ]; then
+    AAPT_LINK_ARGS+=(--version-code "$VERSION_CODE")
+fi
+if [ -n "${VERSION_NAME:-}" ]; then
+    AAPT_LINK_ARGS+=(--version-name "$VERSION_NAME")
+fi
+
+"$BUILD_TOOLS/aapt2" link "${AAPT_LINK_ARGS[@]}" "$RES_COMPILED"
+
+echo "[2/5] Compiling Java sources (release)..."
+"$JAVAC" -g:none -source 8 -target 8 -Xlint:-options \
     -bootclasspath "$ANDROID_JAR" \
     -classpath "$ANDROID_JAR" \
     -d "$OBJ_DIR" \
     "$GEN_DIR"/com/doomcleaner/app/R.java \
     "$PROJECT_DIR"/src/com/doomcleaner/app/*.java
 
-echo "[3/5] Converting bytecode to DEX..."
+echo "[3/5] Converting bytecode to DEX (release)..."
 find "$OBJ_DIR" -name "*.class" > "$BUILD_DIR/classes.list"
 "$BUILD_TOOLS/d8" \
     --release \
@@ -142,29 +189,30 @@ find "$OBJ_DIR" -name "*.class" > "$BUILD_DIR/classes.list"
 
 echo "[4/5] Packaging and aligning APK..."
 (cd "$DEX_DIR" && zip -q -u "$BUILD_DIR/unaligned.apk" classes.dex)
-"$BUILD_TOOLS/zipalign" -f 4 "$BUILD_DIR/unaligned.apk" "$BUILD_DIR/aligned.apk"
+"$BUILD_TOOLS/zipalign" -p -f 4 "$BUILD_DIR/unaligned.apk" "$BUILD_DIR/aligned.apk"
 
-echo "[5/5] Signing APK..."
+echo "[5/5] Signing APK (v1 + v2 + v3)..."
 if [ ! -f "$KEYSTORE" ]; then
-    "$JDK_BIN/keytool" -genkeypair -noprompt \
+    "$KEYTOOL" -genkeypair -noprompt \
         -keystore "$KEYSTORE" \
-        -storepass doomcleaner123 \
-        -keypass doomcleaner123 \
-        -alias doomcleaner \
-        -keyalg RSA -keysize 2048 -validity 10000 \
+        -storepass "$KEYSTORE_PASSWORD" \
+        -keypass "$KEY_PASSWORD" \
+        -alias "$KEY_ALIAS" \
+        -keyalg RSA -keysize 4096 -validity 10000 \
         -dname "CN=DoomCleaner,O=DoomCleaner,C=ID"
 fi
 
+export KEYSTORE_PASSWORD KEY_PASSWORD
 "$BUILD_TOOLS/apksigner" sign \
     --ks "$KEYSTORE" \
-    --ks-key-alias doomcleaner \
-    --ks-pass pass:doomcleaner123 \
-    --key-pass pass:doomcleaner123 \
+    --ks-key-alias "$KEY_ALIAS" \
+    --ks-pass "env:KEYSTORE_PASSWORD" \
+    --key-pass "env:KEY_PASSWORD" \
     --v1-signing-enabled true \
     --v2-signing-enabled true \
     --v3-signing-enabled true \
     --out "$APK_OUT" \
     "$BUILD_DIR/aligned.apk"
 
-"$BUILD_TOOLS/apksigner" verify --verbose "$APK_OUT" | head -n 8
+"$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_OUT"
 ls -lh "$APK_OUT"

@@ -16,3 +16,6 @@ Requires Android SDK (`platforms/android-34`, `build-tools/35.0.0`) and JDK 21:
 ./build.sh
 ./install.sh
 ```
+
+## Automated Signed Release (GitHub Actions)
+Push a version tag (e.g. `v1.0.2`) or run **Build & Release Signed APK** manually from the Actions tab. The workflow builds a release APK, signs it with APK Signature Scheme v1 + v2 + v3 using repository secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`), verifies the signature, and publishes it to GitHub Releases with a SHA-256 checksum.
