@@ -46,16 +46,16 @@ RES_COMPILED="$BUILD_DIR/res.zip"
 # Prefer release keystore if configured or present locally, else fallback to local debug keystore
 if [ -n "${KEYSTORE_PATH:-}" ]; then
     KEYSTORE="$KEYSTORE_PATH"
-elif [ -f "$PROJECT_DIR/doomcleaner-release.jks" ]; then
-    KEYSTORE="$PROJECT_DIR/doomcleaner-release.jks"
+elif [ -f "$PROJECT_DIR/dumbcleaner-release.jks" ]; then
+    KEYSTORE="$PROJECT_DIR/dumbcleaner-release.jks"
 else
-    KEYSTORE="$PROJECT_DIR/doomcleaner-debug.jks"
+    KEYSTORE="$PROJECT_DIR/dumbcleaner-debug.jks"
 fi
 
-KEY_ALIAS="${KEY_ALIAS:-doomcleaner}"
-KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-doomcleaner123}"
+KEY_ALIAS="${KEY_ALIAS:-dumbcleaner}"
+KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-dumbcleaner123}"
 KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
-APK_OUT="${APK_OUT:-$PROJECT_DIR/DoomCleaner.apk}"
+APK_OUT="${APK_OUT:-$PROJECT_DIR/DumbCleaner.apk}"
 
 if [ "${REQUIRE_RELEASE_KEYSTORE:-0}" = "1" ] && [ ! -f "$KEYSTORE" ]; then
     echo "Error: REQUIRE_RELEASE_KEYSTORE=1 but keystore not found at $KEYSTORE" >&2
@@ -65,7 +65,7 @@ fi
 rm -rf "$BUILD_DIR"
 mkdir -p "$GEN_DIR" "$OBJ_DIR" "$DEX_DIR" "$PROJECT_DIR/res/drawable"
 
-# Generate crisp 192x192 DoomCleaner launcher icon (dark rounded square + stacked swipe cards + green/red accents)
+# Generate crisp 192x192 DumbCleaner launcher icon (dark rounded square + stacked swipe cards + green/red accents)
 python3 - "$PROJECT_DIR/res/drawable/ic_launcher.png" <<'PY'
 import sys, struct, zlib, math
 
@@ -175,8 +175,8 @@ echo "[2/5] Compiling Java sources (release)..."
     -bootclasspath "$ANDROID_JAR" \
     -classpath "$ANDROID_JAR" \
     -d "$OBJ_DIR" \
-    "$GEN_DIR"/com/doomcleaner/app/R.java \
-    "$PROJECT_DIR"/src/com/doomcleaner/app/*.java
+    "$GEN_DIR"/com/dumbcleaner/app/R.java \
+    "$PROJECT_DIR"/src/com/dumbcleaner/app/*.java
 
 echo "[3/5] Converting bytecode to DEX (release)..."
 find "$OBJ_DIR" -name "*.class" > "$BUILD_DIR/classes.list"
@@ -199,7 +199,7 @@ if [ ! -f "$KEYSTORE" ]; then
         -keypass "$KEY_PASSWORD" \
         -alias "$KEY_ALIAS" \
         -keyalg RSA -keysize 4096 -validity 10000 \
-        -dname "CN=DoomCleaner,O=DoomCleaner,C=ID"
+        -dname "CN=DumbCleaner,O=DumbCleaner,C=ID"
 fi
 
 export KEYSTORE_PASSWORD KEY_PASSWORD

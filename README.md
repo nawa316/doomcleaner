@@ -1,4 +1,4 @@
-# DoomCleaner
+# DumbCleaner
 
 Lightweight native Android app for sorting photos and videos with corner-swipe gestures.
 

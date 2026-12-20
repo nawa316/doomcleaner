@@ -60,7 +60,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
-          echo "apk_name=DoomCleaner-${TAG}.apk" >> "$GITHUB_OUTPUT"
+          echo "apk_name=DumbCleaner-${TAG}.apk" >> "$GITHUB_OUTPUT"
           echo "Resolved release: tag=$TAG versionName=$VERSION_NAME versionCode=$VERSION_CODE"
 
       - name: Decode release keystore
@@ -71,13 +71,13 @@ jobs:
             echo "Error: Secret KEYSTORE_BASE64 is not configured in repository secrets." >&2
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$RUNNER_TEMP/doomcleaner-release.jks"
-          chmod 600 "$RUNNER_TEMP/doomcleaner-release.jks"
+          echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$RUNNER_TEMP/dumbcleaner-release.jks"
+          chmod 600 "$RUNNER_TEMP/dumbcleaner-release.jks"
 
       - name: Build and sign release APK
         env:
           REQUIRE_RELEASE_KEYSTORE: '1'
-          KEYSTORE_PATH: ${{ runner.temp }}/doomcleaner-release.jks
+          KEYSTORE_PATH: ${{ runner.temp }}/dumbcleaner-release.jks
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -90,7 +90,7 @@ jobs:
 
       - name: Clean up keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/doomcleaner-release.jks"
+        run: rm -f "$RUNNER_TEMP/dumbcleaner-release.jks"
 
       - name: Verify APK signature and generate checksum
         id: verify
@@ -108,7 +108,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DoomCleaner-${{ steps.version.outputs.tag }}
+          name: DumbCleaner-${{ steps.version.outputs.tag }}
           path: |
             ${{ steps.version.outputs.apk_name }}
             ${{ steps.version.outputs.apk_name }}.sha256
@@ -122,7 +122,7 @@ jobs:
           CERT_SHA256: ${{ steps.verify.outputs.cert_sha256 }}
         run: |
           NOTES=$(cat <<EOF
-          ## DoomCleaner ${TAG}
+          ## DumbCleaner ${TAG}
 
           Signed release APK (APK Signature Scheme v1 + v2 + v3, zipaligned).
 
@@ -137,7 +137,7 @@ jobs:
             gh release edit "$TAG" --notes "$NOTES"
           else
             gh release create "$TAG" "$APK" "${APK}.sha256" \
-              --title "DoomCleaner ${TAG}" \
+              --title "DumbCleaner ${TAG}" \
               --notes "$NOTES" \
               --generate-notes
           fi

@@ -1,4 +1,4 @@
-package com.doomcleaner.app;
+package com.dumbcleaner.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -7,7 +7,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class SortStateStore {
-    private static final String PREFS_NAME = "doomcleaner_state_v1";
+    private static final String PREFS_NAME = "dumbcleaner_state_v1";
     private static final String KEY_KEPT_IDS = "kept_ids";
     private static final String KEY_FILTER_MODE = "filter_mode";
     private static final String KEY_SORT_ORDER = "sort_order";

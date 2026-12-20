@@ -1,4 +1,4 @@
-package com.doomcleaner.app;
+package com.dumbcleaner.app;
 
 import android.content.ContentResolver;
 import android.content.ContentUris;

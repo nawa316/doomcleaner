@@ -1,4 +1,4 @@
-package com.doomcleaner.app;
+package com.dumbcleaner.app;
 
 import android.content.Context;
 import android.graphics.Color;
